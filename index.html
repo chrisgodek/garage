@@ -80,9 +80,8 @@ textarea{width:100%;min-height:70px}
 <body>
 <header class="band"><div class="wrap">
   <div class="top">
-    <div><h1>Back under the bar</h1>
-    <p class="sub">Lift, armor the knees and hamstrings, and make it to Nationals healthy.</p></div>
-    <span class="status" id="status">Loading your log…</span>
+    <div><h1>Back under the bar</h1></div>
+    <span class="row"><span class="status" id="status">Loading your log…</span><button id="acct" hidden>Sign in to sync</button></span>
   </div>
   <div class="season">
     <div class="strip" id="strip"></div>
@@ -333,13 +332,16 @@ season();load(today);
 $('status').textContent='Saved on this device';
 
 // ---- sync ----
-(async()=>{
- try{db=typeof claude!=='undefined'?await claude.use('db'):null}catch(e){db=null}
+// startSync(adapter): adapter has doc(path).set(v) and collection(name).onSnapshot(next,err)
+let unsub=null;
+window.gtlSync=function(adapter,label){
+ if(unsub){unsub();unsub=null}
+ db=adapter;
  if(!db){$('status').textContent='Saved in this browser';return}
  const timer=setTimeout(()=>{$('status').textContent='Can\'t reach your saved log yet — still saving on this device'},10000);
  let first=true;
- db.collection('log').onSnapshot(snap=>{
-  if(!snap.metadata.fromCache){clearTimeout(timer);$('status').textContent='Synced across your devices'}
+ unsub=db.collection('log').onSnapshot(snap=>{
+  if(!snap.metadata.fromCache){clearTimeout(timer);$('status').textContent=label||'Synced across your devices'}
   const remote={};snap.docs.forEach(d=>{const v=d.data();if(v&&v.date)remote[v.date]=v});
   // push local-only entries up once
   if(first&&!snap.metadata.fromCache){first=false;for(const k in logs)if(!remote[k]&&did(logs[k])){const v=logs[k];writing=writing.then(()=>db.doc('log/'+k).set(v)).catch(()=>{})}}
@@ -348,7 +350,41 @@ $('status').textContent='Saved on this device';
   const mine=logs[cur.date];
   if(mine&&mine.updated!==cur.updated&&!saveT)load(cur.date);else renderSide();
  },e=>{clearTimeout(timer);$('status').textContent='Sync unavailable — saving on this device'});
+};
+// Inside Claude: use the artifact database. On chrisgodek.com the Firebase module below takes over.
+(async()=>{
+ if(typeof claude==='undefined'){if(!window.FB_CONFIG)$('status').textContent='Saved in this browser';return}
+ let c=null;try{c=await claude.use('db')}catch(e){}
+ window.gtlSync(c);
 })();
+}
+</script>
+<script>
+// Firebase web config (public by design; the database rules restrict access to your account).
+window.FB_CONFIG=null;
+</script>
+<script type="module">
+const cfg=window.FB_CONFIG;
+if(cfg&&typeof claude==='undefined'){
+ const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+ const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},{getFirestore,doc,setDoc,collection,onSnapshot}]=
+  await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+ const app=initializeApp(cfg),auth=getAuth(app),fs=getFirestore(app);
+ const st=document.getElementById('status'),btn=document.getElementById('acct');
+ btn.hidden=false;
+ btn.onclick=async()=>{
+  if(auth.currentUser){await signOut(auth);return}
+  try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){st.textContent='Sign-in didn\'t finish: '+(e.code||'try again')}
+ };
+ onAuthStateChanged(auth,u=>{
+  if(!u){btn.textContent='Sign in to sync';st.textContent='Saved in this browser — sign in to sync devices';window.gtlSync(null);st.textContent='Saved in this browser — sign in to sync devices';return}
+  btn.textContent='Sign out';st.textContent='Connecting…';
+  const base=['users',u.uid];
+  window.gtlSync({
+   doc:p=>({set:v=>setDoc(doc(fs,...base,...p.split('/')),v)}),
+   collection:c=>({onSnapshot:(n,e)=>onSnapshot(collection(fs,...base,c),n,e)})
+  },'Synced as '+(u.email||u.displayName||'you'));
+ });
 }
 </script>
 </body>
