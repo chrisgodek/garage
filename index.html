@@ -73,6 +73,23 @@ button.primary{background:var(--red);border-color:var(--red);color:#fff}
 .fig{position:relative;height:120px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .note{font-size:13px;color:var(--mute)}
 textarea{width:100%;min-height:70px}
+.prog{border-top:2px solid var(--ink);background:var(--panel)}
+.prog h3{margin:22px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px;display:flex;flex-direction:column}
+.kpi span{font-size:13px;color:var(--mute)}.kpi b{font:700 clamp(26px,4vw,34px)/1.1 "Barlow Condensed",sans-serif}.kpi small{font-size:13px;color:var(--mute)}
+.pgrid{display:grid;gap:10px 32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.pgrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
+.fig.big{height:240px;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.tabs button{flex:none;border-width:1px;font-size:14px;min-height:38px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.weeks{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px}
+.wcol{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.wcol .stack{display:flex;flex-direction:column-reverse;gap:2px;width:100%;max-width:34px}
+.wcol i,.key{display:block;height:16px;border-radius:2px}.wcol small{font-size:12px;color:var(--mute);white-space:nowrap}
+i.l{background:var(--red)}i.a{background:var(--ink)}i.c{background:var(--mute);opacity:.5}
+.key{display:inline-block;width:12px;height:12px;vertical-align:-1px;margin-left:6px}
+@media(max-width:600px){.wcol small{font-size:10px}.weeks{gap:3px}}
 @media(max-width:600px){.rx{font-size:20px}.seg{font-size:12px;padding:0 4px}}
 @media(prefers-reduced-motion:no-preference){.set{transition:background .12s}}
 </style>
@@ -112,13 +129,25 @@ textarea{width:100%;min-height:70px}
     <section><h2>The week ahead</h2>
       <p class="note">Planned from what you've logged. Miss a day and it shifts, it doesn't pile up.</p>
       <ul class="week" id="week"></ul></section>
-    <section><h2>Body weight</h2><div class="fig" id="bwfig"><svg id="bwsvg"></svg></div><p class="note" id="bwnote"></p></section>
     <section><h2>History</h2><ul class="hist" id="hist"></ul></section>
     <section><h2>How this plan works</h2>
       <p class="note">Three lifts a week (A, B, C in rotation) with "armor" days between them: Nordic curls for the hamstrings, Spanish squats and step-downs for the knees, Copenhagen planks for groins, calves and shins for cutting. Barbell lifts go up 5–10 lb when you finish every set and it didn't feel like a grind; a miss repeats the weight; two misses drop it 10%. From January, practice counts as conditioning and lifting drops to two short days by May so you peak fresh for Regionals and Nationals.</p>
       <p class="note">Your squat stands have no safety arms: no grinding reps, squat in a spot where you can dump the bar off your back, and skip barbell bench (we use dumbbell floor press).</p></section>
   </aside>
 </div></main>
+
+<section class="band prog" aria-labelledby="progT"><div class="wrap">
+  <h2 id="progT">Progress</h2>
+  <div class="kpis" id="kpis"></div>
+  <div class="pgrid">
+    <div><h3>Strength</h3><div class="tabs" id="liftTabs" role="group" aria-label="Choose a lift"></div>
+      <div class="fig big" id="lfig"><svg id="lsvg" role="img" aria-label="Working weight over time"></svg></div><p class="note" id="lnote"></p></div>
+    <div><h3>Body weight</h3><div class="fig big" id="bwfig"><svg id="bwsvg" role="img" aria-label="Body weight over time"></svg></div><p class="note" id="bwnote"></p></div>
+  </div>
+  <h3>Consistency, last 12 weeks</h3>
+  <p class="note"><i class="key l"></i> lifts <i class="key a"></i> armor <i class="key c"></i> conditioning. Aim for 3 lifts and 2 armor days a week now, 2 lifts once the season starts.</p>
+  <div class="weeks" id="weeks"></div>
+</div></section>
 
 <script>
 {
@@ -165,8 +194,8 @@ const EX={
 
 // Season phases (approximate, edit dates here if your schedule differs)
 const PH=[
- {id:'rebuild',n:'Rebuild',from:'2026-12-01',to:'2027-01-03',col:'#6b6b66',max:3,lifts:['A','B','C']},
- {id:'build',n:'Build',from:'2027-01-04',to:'2027-03-28',col:'#121212',max:3,lifts:['A','B','C']},
+ {id:'rebuild',n:'Rebuild',from:'2026-12-01',to:'2027-01-03',col:'#8a8a84',max:3,lifts:['A','B','C']},
+ {id:'build',n:'Build',from:'2027-01-04',to:'2027-03-28',col:'#4a4a46',max:3,lifts:['A','B','C']},
  {id:'power',n:'Power',from:'2027-03-29',to:'2027-05-23',col:'#d4232c',max:2,lifts:['A','C','B']},
  {id:'peak',n:'Peak & maintain',from:'2027-05-24',to:'2027-07-31',col:'#8c1218',max:2,lifts:['A','B']},
 ];
@@ -274,21 +303,60 @@ function renderSide(){
  // history
  const H=Object.values(logs).filter(did).sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
  $('hist').innerHTML=H.length?H.map(l=>`<li><button data-open="${esc(l.date)}">Open</button><b>${esc(parse(l.date).toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</b> · ${esc(NAMES[l.session]||l.session)}<br><span class="note">${esc((l.items||[]).filter(i=>i.w&&(i.done||[]).some(Boolean)).map(i=>`${EX[i.id]?.n||i.id} ${i.w}×${(i.done||[]).filter(Boolean).length}`).join(' · '))}</span></li>`).join(''):'<li class="empty">Nothing logged yet. Tap each set as you finish it.</li>';
- drawBW();
+ drawProgress();
 }
-const bwsvg=$('bwsvg');
-function drawBW(){
- const pts=Object.values(logs).filter(l=>Number(l.bw)>0).sort((a,b)=>a.date<b.date?-1:1).map(l=>[l.date,Number(l.bw)]);
- const W=bwsvg.clientWidth,H=bwsvg.clientHeight;
- if(pts.length<2){bwsvg.innerHTML='';$('bwnote').textContent=pts.length?`${pts[0][1]} lb on ${pts[0][0]}. Log a few more mornings to see the trend.`:'Log your morning weight on the card to track the trend.';return}
- const ys=pts.map(p=>p[1]),lo=Math.min(...ys)-2,hi=Math.max(...ys)+2,t0=parse(pts[0][0]),span=Math.max(1,diff(pts[pts.length-1][0],pts[0][0]));
- const x=d=>8+(W-16)*diff(d,ymd(t0))/span,y=v=>H-18-(H-30)*(v-lo)/(hi-lo);
- bwsvg.innerHTML=`<polyline fill="none" stroke="var(--red)" stroke-width="2.5" points="${pts.map(p=>x(p[0])+','+y(p[1])).join(' ')}"/>`+pts.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="var(--ink)"/>`).join('')+
-  `<text x="8" y="${H-2}" font-size="12" fill="var(--mute)">${esc(pts[0][0].slice(5))}</text><text x="${W-8}" y="${H-2}" font-size="12" fill="var(--mute)" text-anchor="end">${esc(pts[pts.length-1][0].slice(5))}</text>`;
- const ch=(ys[ys.length-1]-ys[0]).toFixed(1);
- $('bwnote').textContent=`${ys[ys.length-1]} lb now, ${ch>0?'+':''}${ch} lb since you started logging.`;
+// ---- progress ----
+let selLift='squat';
+const wkStart=d=>{const x=parse(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return ymd(x)};
+function liftSeries(id){
+ return Object.values(logs).sort((a,b)=>a.date<b.date?-1:1).flatMap(l=>{
+  const it=(l.items||[]).find(i=>i.id===id&&Number(i.w)>0&&(i.done||[]).some(Boolean));if(!it)return[];
+  const p=plan(l.session,phaseOf(l.date)).find(x=>x.id===id),r=parseInt(p&&p.reps)||5,full=(it.done||[]).every(Boolean);
+  return [{d:l.date,w:Number(it.w),e:full?Math.round(Number(it.w)*(1+r/30)):null}];
+ });
 }
-const bwro=new ResizeObserver(drawBW);bwro.observe(bwsvg);
+function chart(svg,series,unit){
+ const W=svg.clientWidth,H=svg.clientHeight,all=series.flatMap(s=>s.pts);
+ if(!W||all.length<2){svg.innerHTML='';return}
+ const ys=all.map(p=>p[1]),pad=Math.max(2,(Math.max(...ys)-Math.min(...ys))*.15),lo=Math.min(...ys)-pad,hi=Math.max(...ys)+pad;
+ const d0=all.reduce((m,p)=>p[0]<m?p[0]:m,all[0][0]),d1=all.reduce((m,p)=>p[0]>m?p[0]:m,all[0][0]),span=Math.max(1,diff(d1,d0));
+ const L=W<520?34:44,x=d=>L+(W-L-12)*diff(d,d0)/span,y=v=>H-24-(H-36)*(v-lo)/(hi-lo);
+ let g='';for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3;g+=`<line x1="${L}" x2="${W-12}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" font-size="12" text-anchor="end" fill="var(--mute)">${Math.round(v)}</text>`}
+ const lab=d=>esc(parse(d).toLocaleDateString(undefined,{month:'short',day:'numeric'}));
+ g+=`<text x="${L}" y="${H-4}" font-size="12" fill="var(--mute)">${lab(d0)}</text><text x="${W-12}" y="${H-4}" font-size="12" fill="var(--mute)" text-anchor="end">${lab(d1)}</text>`;
+ for(const s of series){if(!s.pts.length)continue;
+  g+=`<polyline fill="none" stroke="${s.c}" stroke-width="${s.dash?2:3}" ${s.dash?'stroke-dasharray="5 4"':''} points="${s.pts.map(p=>x(p[0])+','+y(p[1])).join(' ')}"/>`;
+  if(!s.dash)g+=s.pts.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3.5" fill="${s.c}"><title>${esc(p[0])}: ${p[1]} ${unit}</title></circle>`).join('');
+ }
+ svg.innerHTML=g;
+}
+function drawProgress(){
+ const ids=Object.keys(EX).filter(id=>EX[id].k==='bar'||EX[id].k==='load').filter(id=>liftSeries(id).length);
+ if(!ids.includes(selLift))selLift=ids[0]||'squat';
+ $('liftTabs').innerHTML=ids.length?ids.map(id=>`<button data-lift="${id}" aria-pressed="${id===selLift}">${esc(EX[id].n.replace(/ \(.*\)/,''))}</button>`).join(''):'';
+ const S=liftSeries(selLift);
+ chart($('lsvg'),[{pts:S.filter(p=>p.e).map(p=>[p.d,p.e]),c:'var(--mute)',dash:1},{pts:S.map(p=>[p.d,p.w]),c:'var(--red)'}],'lb');
+ $('lnote').textContent=S.length<2?'Log this lift a couple of times and the line appears here.':`${EX[selLift].n}: ${S[0].w} → ${S[S.length-1].w} lb working weight over ${S.length} sessions${EX[selLift].k==='bar'?'. Dashed line is your estimated one-rep max from completed sets.':'.'}`;
+ // body weight with 7-day average
+ const bw=Object.values(logs).filter(l=>Number(l.bw)>0).sort((a,b)=>a.date<b.date?-1:1).map(l=>[l.date,Number(l.bw)]);
+ const avg=bw.map(([d])=>{const w=bw.filter(([e])=>diff(d,e)>=0&&diff(d,e)<7).map(p=>p[1]);return[d,+(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1)]});
+ chart($('bwsvg'),[{pts:bw,c:'var(--mute)',dash:1},{pts:avg,c:'var(--red)'}],'lb');
+ $('bwnote').textContent=bw.length<2?'Log your morning weight on the card a few times a week to see the trend.':`7-day average ${avg[avg.length-1][1]} lb (${(avg[avg.length-1][1]-avg[0][1]>0?'+':'')}${(avg[avg.length-1][1]-avg[0][1]).toFixed(1)} since ${parse(bw[0][0]).toLocaleDateString(undefined,{month:'short',day:'numeric'})}). Daily weigh-ins bounce around; watch the solid line.`;
+ // KPIs
+ const k=(lab,val,sub)=>`<div class="kpi"><span>${esc(lab)}</span><b>${esc(val)}</b><small>${esc(sub)}</small></div>`;
+ const ch=id=>{const s=liftSeries(id);return s.length?[s[s.length-1].w+' lb',s.length>1?`${s[s.length-1].w-s[0].w>=0?'+':''}${s[s.length-1].w-s[0].w} since ${parse(s[0].d).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`:'first session logged']:['—','not logged yet']};
+ const m30=Object.values(logs).filter(l=>did(l)&&diff(today,l.date)<30&&diff(today,l.date)>=0);
+ const nord=m30.filter(l=>(l.items||[]).some(i=>i.id==='nordic'&&(i.done||[]).some(Boolean))).length;
+ $('kpis').innerHTML=k('Squat',...ch('squat'))+k('Overhead press',...ch('ohp'))+k('Body weight',bw.length?avg[avg.length-1][1]+' lb':'—',bw.length>1?`${(avg[avg.length-1][1]-avg[0][1]).toFixed(1)} lb, 7-day avg`:'log it on the card')+k('Last 30 days',m30.length+' sessions',`${m30.filter(l=>LIFT(l.session)).length} lifts · ${nord} with Nordics`);
+ // consistency: last 12 weeks
+ const ws=wkStart(today),cols=[];
+ for(let i=11;i>=0;i--){const s=addDays(ws,-7*i),days=Object.values(logs).filter(l=>did(l)&&l.date>=s&&l.date<addDays(s,7));
+  const n=t=>days.filter(t).length,li=n(l=>LIFT(l.session)),ar=n(l=>l.session==='Armor'),co=n(l=>l.session==='Cond');
+  cols.push(`<div class="wcol" title="Week of ${esc(s)}: ${li} lifts, ${ar} armor, ${co} conditioning"><div class="stack">${'<i class="c"></i>'.repeat(co)}${'<i class="a"></i>'.repeat(ar)}${'<i class="l"></i>'.repeat(li)}</div><small>${esc(parse(s).toLocaleDateString(undefined,{month:'numeric',day:'numeric'}))}</small></div>`)}
+ $('weeks').innerHTML=cols.join('');
+}
+$('liftTabs').addEventListener('click',e=>{const b=e.target.closest('[data-lift]');if(b){selLift=b.dataset.lift;drawProgress()}});
+const progRO=new ResizeObserver(()=>drawProgress());progRO.observe($('lfig'));progRO.observe($('bwfig'));
 
 function season(){
  const a=PH[0].from,b=PH[PH.length-1].to,tot=diff(b,a),ph=phaseOf(today);
